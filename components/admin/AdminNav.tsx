@@ -23,6 +23,7 @@ const GROUPS: { label: string; links: { href: string; label: string }[] }[] = [
       { href: "/admin/print-sizes", label: "Print sizes" },
       { href: "/admin/library", label: "Design library" },
       { href: "/admin/recommended", label: "Recommended" },
+      { href: "/admin/pages", label: "Pages and blog" },
     ],
   },
   {

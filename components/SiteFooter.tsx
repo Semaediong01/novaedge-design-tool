@@ -4,9 +4,11 @@ import Link from "next/link";
 
 import { getShopSections } from "@/lib/categories";
 import { getSiteContent } from "@/lib/store-data";
+import { listPublished } from "@/lib/pages";
 
 export default async function SiteFooter() {
-  const [sections, content] = await Promise.all([getShopSections(), getSiteContent()]);
+  const [sections, content, pages, posts] = await Promise.all([getShopSections(), getSiteContent(), listPublished("page"), listPublished("post", 1)]);
+  const infoPages = pages.filter((p) => p.show_in_footer);
   return (
     <footer className="site-footer">
       <div className="container footer-grid">
@@ -34,6 +36,13 @@ export default async function SiteFooter() {
           ))}
           <Link href="/shop?custom=1">Design your own</Link>
         </div>
+        {(infoPages.length > 0 || posts.length > 0) && (
+          <div>
+            <h3>Info</h3>
+            {infoPages.map((p) => <Link key={p.id} href={`/p/${p.slug}`}>{p.title}</Link>)}
+            {posts.length > 0 && <Link href="/blog">Blog</Link>}
+          </div>
+        )}
         <div>
           <h3>Account</h3>
           <Link href="/login">Log in</Link>

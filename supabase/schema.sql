@@ -439,3 +439,35 @@ create policy "design_library admin write" on public.design_library for all to a
 -- ---------------------------------------------------------------- products made from a design on a standby mockup
 -- preset = { elements, art: {front, back}, previews: { <colour key>: {front, back} } }
 alter table public.products add column if not exists preset jsonb;
+
+-- ---------------------------------------------------------------- pages (about, shipping, privacy...) and blog posts
+create table if not exists public.pages (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null default 'page' check (kind in ('page', 'post')),
+  slug text not null unique,
+  title text not null,
+  excerpt text not null default '',
+  body text not null default '',
+  cover_url text,
+  published boolean not null default false,
+  show_in_footer boolean not null default false,
+  sort_order int not null default 0,
+  published_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.pages enable row level security;
+drop policy if exists "pages public read" on public.pages;
+create policy "pages public read" on public.pages for select using (published or public.is_admin());
+drop policy if exists "pages admin write" on public.pages;
+create policy "pages admin write" on public.pages for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- Starter pages. They stay hidden until you edit them and tick "Published" in Admin -> Pages and blog.
+insert into public.pages (kind, slug, title, body, sort_order) values
+  ('page', 'about-us', 'About us', E'Nova Edge is a clothing brand from Uyo, Nigeria.\n\nWrite your story here: who you are, why you started and what you stand for.', 1),
+  ('page', 'shipping-policy', 'Shipping policy', E'We deliver every order to you.\n\n## Delivery times\n\nAdd your delivery times for each area here.\n\n## Delivery fees\n\nFees are shown at checkout once you choose your state.', 2),
+  ('page', 'returns-policy', 'Returns and exchanges', E'Add how returns and exchanges work here: how long customers have, what condition items must be in, and how to contact you.\n\nCustom-designed items are made just for the customer, so say clearly whether they can be returned.', 3),
+  ('page', 'privacy-policy', 'Privacy policy', E'Add what personal details you collect (name, email, phone, delivery address), why, who sees them (for example Paystack for payments) and how customers can ask you to delete them.', 4),
+  ('page', 'terms-of-service', 'Terms of service', E'Add the rules for using the store and placing orders here.', 5)
+on conflict (slug) do nothing;
