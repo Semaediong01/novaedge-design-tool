@@ -6,6 +6,7 @@ import { getHomeProducts } from "@/lib/products";
 import { getSiteContent } from "@/lib/store-data";
 import ProductCard from "@/components/ProductCard";
 import Editable from "@/components/Editable";
+import HomeReviews from "@/components/HomeReviews";
 import NewsletterSignup from "@/components/NewsletterSignup";
 import { getWelcomeOffer } from "@/lib/welcome";
 
@@ -103,6 +104,8 @@ export default async function HomePage() {
           ))}
         </div>
       </section>
+
+      <HomeReviews />
 
       <section className="steps-band">
         <div className="container">

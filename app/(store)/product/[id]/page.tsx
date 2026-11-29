@@ -9,6 +9,7 @@ import { loadBundleRules } from "@/lib/bundles";
 import { naira } from "@/lib/format";
 import ProductView from "@/components/mockups/ProductView";
 import RecommendedProducts from "@/components/RecommendedProducts";
+import ProductReviews from "@/components/ProductReviews";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -60,6 +61,8 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           Start from a template ({templates.length} available)
         </Link>
       )}
+
+      <ProductReviews productId={product.id} />
 
       <RecommendedProducts product={product} />
     </main>

@@ -489,3 +489,28 @@ drop policy if exists "subscribers admin all" on public.subscribers;
 create policy "subscribers admin all" on public.subscribers for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 -- Sign-ups are written by the server with the service key, so there is no public insert policy.
+
+-- ---------------------------------------------------------------- customer reviews
+create table if not exists public.reviews (
+  id uuid primary key default gen_random_uuid(),
+  product_id uuid references public.products(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete set null,
+  name text not null,
+  rating int not null check (rating between 1 and 5),
+  title text not null default '',
+  body text not null default '',
+  verified boolean not null default false,           -- true = a paid order for this product exists
+  source text not null default 'customer' check (source in ('customer', 'admin')),  -- 'admin' = typed in from a real message the customer sent you
+  status text not null default 'pending' check (status in ('pending', 'published', 'hidden')),
+  reply text not null default '',
+  created_at timestamptz not null default now()
+);
+create unique index if not exists reviews_one_per_buyer on public.reviews (user_id, product_id) where user_id is not null and source = 'customer';
+create index if not exists reviews_product_idx on public.reviews (product_id, status);
+alter table public.reviews enable row level security;
+drop policy if exists "reviews public read" on public.reviews;
+create policy "reviews public read" on public.reviews for select using (status = 'published' or public.is_admin());
+drop policy if exists "reviews admin write" on public.reviews;
+create policy "reviews admin write" on public.reviews for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+-- Customers' reviews are written by the server (after it checks they bought the product), so there is no public insert policy.

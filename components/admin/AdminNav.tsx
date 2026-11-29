@@ -41,6 +41,7 @@ const GROUPS: { label: string; links: { href: string; label: string }[] }[] = [
     links: [
       { href: "/admin/content", label: "Edit store text" },
       { href: "/admin/subscribers", label: "Email sign-ups" },
+      { href: "/admin/reviews", label: "Reviews" },
       { href: "/admin/team", label: "Team and activity" },
     ],
   },

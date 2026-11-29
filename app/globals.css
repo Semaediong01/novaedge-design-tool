@@ -609,3 +609,15 @@ input[type="range"] { accent-color: var(--green); }
 .edit-backdrop { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.45); display: grid; place-items: center; padding: 1rem; }
 .edit-box { width: min(480px, 100%); background: var(--surface, #fff); color: var(--ink, #111); border-radius: 14px; padding: 1.25rem; display: grid; gap: 0.6rem; box-shadow: 0 20px 60px rgba(0,0,0,0.35); }
 .edit-actions { display: flex; gap: 0.5rem; }
+
+/* reviews */
+.stars { display: inline-flex; gap: 1px; color: #cfd6cc; line-height: 1; } .stars .on, .star-pick .on { color: #E3A008; }
+.reviews { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--line); }
+.reviews-summary { display: inline-flex; align-items: center; gap: 0.4rem; }
+.review-list { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: 1rem; }
+.review { padding: 1rem 0; border-bottom: 1px solid var(--line); display: grid; gap: 0.3rem; }
+.review p, .review blockquote { margin: 0; } .review blockquote { color: var(--ink); }
+.review-top { display: flex; gap: 0.6rem; align-items: center; } .verified { font-size: 0.8rem; color: var(--green); font-weight: 600; }
+.review-by { font-size: 0.85rem; } .review-reply { background: var(--soft); padding: 0.6rem 0.8rem; border-radius: 8px; font-size: 0.92rem; }
+.star-pick { display: flex; gap: 0.2rem; margin-bottom: 0.5rem; } .star-pick button { all: unset; cursor: pointer; font-size: 2rem; line-height: 1; color: #cfd6cc; }
+.review-form { display: grid; gap: 0.75rem; max-width: 520px; } .review-write { margin-top: 1.5rem; }
