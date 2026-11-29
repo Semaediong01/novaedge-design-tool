@@ -1,0 +1,23 @@
+// lib/design-colors.ts — the simple colour choices in the designer (no colour wheel needed)
+export const DESIGN_COLORS: { name: string; hex: string }[] = [
+  { name: "Black", hex: "#111111" },
+  { name: "White", hex: "#FFFFFF" },
+  { name: "Grey", hex: "#8A8D8B" },
+  { name: "Nova Edge green", hex: "#1E3A1C" },
+  { name: "Green", hex: "#2E8B3E" },
+  { name: "Lime", hex: "#9BD13B" },
+  { name: "Teal", hex: "#13897F" },
+  { name: "Sky blue", hex: "#4AA8E8" },
+  { name: "Blue", hex: "#2654AA" },
+  { name: "Navy", hex: "#1C2A4C" },
+  { name: "Purple", hex: "#7B3FB5" },
+  { name: "Pink", hex: "#F06CA8" },
+  { name: "Hot pink", hex: "#D81B7A" },
+  { name: "Red", hex: "#D62B2B" },
+  { name: "Maroon", hex: "#641A26" },
+  { name: "Orange", hex: "#F28A1B" },
+  { name: "Yellow", hex: "#F6D32A" },
+  { name: "Gold", hex: "#C9A227" },
+  { name: "Brown", hex: "#7A4A2A" },
+  { name: "Cream", hex: "#EFE4CC" },
+];

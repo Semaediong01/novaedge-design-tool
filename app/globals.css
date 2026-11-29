@@ -529,6 +529,9 @@ textarea.field { resize: vertical; }
 .thumb-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 0.5rem; }
 .thumb-btn { width: 100%; aspect-ratio: 1; padding: 0.5rem; border-radius: 12px; border: 1.5px solid var(--line); background: var(--soft); cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .thumb-btn:hover, .thumb-btn.active { border-color: var(--green); background: var(--mint); }
+.drawer-sub { margin: 1.25rem 0 0.25rem; font-size: 0.95rem; }
+.glyph-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 0.35rem; }
+.glyph-btn { padding: 0; font: 400 1.35rem/1 "Anton", Impact, "Arial Black", sans-serif; color: var(--accent, #1E3A1C); }
 .thumb-btn img, .thumb-btn svg { width: 100%; height: 100%; object-fit: contain; display: block; }
 .font-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
 .font-btn { width: 100%; text-align: left; padding: 0.5rem 0.75rem; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font-size: 1.05rem; cursor: pointer; }
@@ -551,3 +554,14 @@ input[type="range"] { accent-color: var(--green); }
 .ad-details summary { cursor: pointer; font-weight: 600; }
 .ad-details .option-row { margin-top: 0.75rem; }
 .pdp-offer { margin-top: 1rem; padding: 0.75rem 1rem; border-radius: 12px; background: var(--mint); color: var(--accent); font-size: 0.95rem; }
+
+/* simple colour choices in the designer */
+.color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 0.4rem; max-width: 420px; }
+.color-dot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; padding: 0; }
+.color-dot.active { outline: 3px solid var(--green); outline-offset: 2px; }
+.color-more { display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 0.6rem; border-radius: 999px; border: 1.5px solid var(--line); font-size: 0.8rem; cursor: pointer; position: relative; grid-column: span 2; }
+.color-more input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+/* recommendations: smaller pictures */
+.recommended .product-grid { display: grid; justify-content: start; grid-template-columns: repeat(auto-fill, minmax(140px, 190px)); gap: 1rem; }
+.recommended .product-card .product-thumb { aspect-ratio: 1; }
+.recommended .product-card h3, .recommended .product-card .product-title { font-size: 0.9rem; }

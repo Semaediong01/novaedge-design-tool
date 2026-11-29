@@ -1,6 +1,8 @@
 // lib/frames.ts — photo frame shapes. A frame is a shape that crops the customer's photo; the photo can be zoomed and moved inside.
-export type FrameShape = "rounded" | "circle" | "heart" | "star" | "hexagon" | "diamond" | "arch" | "square";
-export const FRAME_SHAPES: { key: FrameShape; name: string }[] = [
+export type ShapeKey = "rounded" | "circle" | "heart" | "star" | "hexagon" | "diamond" | "arch" | "square";
+/** A frame is either a shape or one letter / digit (`glyph:A`, `glyph:g`, `glyph:7`) that the photo shows through. */
+export type FrameShape = ShapeKey | `glyph:${string}`;
+export const FRAME_SHAPES: { key: ShapeKey; name: string }[] = [
   { key: "rounded", name: "Rounded" },
   { key: "square", name: "Square" },
   { key: "circle", name: "Circle" },
@@ -10,6 +12,12 @@ export const FRAME_SHAPES: { key: FrameShape; name: string }[] = [
   { key: "diamond", name: "Diamond" },
   { key: "arch", name: "Arch" },
 ];
+
+/** Letters A-Z, a-z, then digits 0-9, in that order. */
+export const GLYPH_FRAMES: { key: FrameShape; name: string }[] = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"].map((c) => ({ key: `glyph:${c}` as FrameShape, name: c }));
+export const isGlyphFrame = (s: string): s is `glyph:${string}` => s.startsWith("glyph:") && [...s.slice(6)].length === 1;
+export const GLYPH_FONT = "Anton";
+export const GLYPH_STACK = `"${GLYPH_FONT}", Impact, "Arial Black", sans-serif`;
 
 type Ctx = { beginPath(): void; moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; bezierCurveTo(a: number, b: number, c: number, d: number, e: number, f: number): void; quadraticCurveTo(a: number, b: number, c: number, d: number): void; closePath(): void };
 
@@ -23,7 +31,12 @@ function polygon(ctx: Ctx, pts: [number, number][], w: number, h: number) {
 /** Draws the frame outline into a canvas context, for a frame w x h (used to clip the photo). */
 export function frameClip(ctx: Ctx, shape: FrameShape, w: number, h: number) {
   ctx.beginPath();
-  switch (shape) {
+  if (isGlyphFrame(shape)) {
+    // letters are drawn by drawGlyphPhoto; this box is only used for hit-testing and the empty placeholder
+    polygon(ctx, [[0, 0], [1, 0], [1, 1], [0, 1]], w, h);
+    return;
+  }
+  switch (shape as ShapeKey) {
     case "square":
       polygon(ctx, [[0, 0], [1, 0], [1, 1], [0, 1]], w, h);
       break;
@@ -81,7 +94,7 @@ export function frameClip(ctx: Ctx, shape: FrameShape, w: number, h: number) {
 }
 
 /** SVG path-ish preview for the picker, drawn on a 100x100 box. */
-export function frameThumbPath(shape: FrameShape): string {
+export function frameThumbPath(shape: ShapeKey): string {
   const cmds: string[] = [];
   const rec: Ctx = {
     beginPath() {},
@@ -100,4 +113,31 @@ export function coverFit(iw: number, ih: number, w: number, h: number, zoom: num
   const s = Math.max(w / iw, h / ih) * Math.max(1, zoom);
   const dw = iw * s, dh = ih * s;
   return { width: dw, height: dh, x: (w - dw) / 2 + offX * Math.max(0, (dw - w) / 2), y: (h - dh) / 2 + offY * Math.max(0, (dh - h) / 2) };
+}
+
+/** Draws `img` (or a flat colour when null) through the letter shape, filling a w x h box. `scale` is the canvas pixel ratio. */
+export function drawGlyph(target: CanvasRenderingContext2D, glyph: string, w: number, h: number, paint: (c: CanvasRenderingContext2D) => void, scale = 2) {
+  const off = document.createElement("canvas");
+  off.width = Math.max(1, Math.ceil(w * scale));
+  off.height = Math.max(1, Math.ceil(h * scale));
+  const c = off.getContext("2d");
+  if (!c) return;
+  c.scale(scale, scale);
+  c.fillStyle = "#000";
+  c.textAlign = "center";
+  c.textBaseline = "alphabetic";
+  // fit the letter to the box: measure at a reference size, then scale to fill
+  const ref = 100;
+  c.font = `${ref}px ${GLYPH_STACK}`;
+  const m = c.measureText(glyph);
+  const gw = Math.max(1, m.actualBoundingBoxLeft + m.actualBoundingBoxRight);
+  const gh = Math.max(1, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
+  const k = Math.min(w / gw, h / gh);
+  c.font = `${ref * k}px ${GLYPH_STACK}`;
+  const x = w / 2 + ((m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2) * k;
+  const y = h / 2 + ((m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2) * k;
+  c.fillText(glyph, x, y);
+  c.globalCompositeOperation = "source-in";
+  paint(c);
+  target.drawImage(off, 0, 0, w, h);
 }

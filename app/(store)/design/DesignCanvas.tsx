@@ -21,7 +21,8 @@ import type { LibraryItem } from "@/lib/library";
 import { TEE_COLOR_LIST } from "@/lib/mockups";
 import { DESIGN_FONTS, DEFAULT_FONT, cssFamily, fontOf, loadFonts, warmFonts } from "@/lib/fonts";
 import { STICKERS, stickerSrc } from "@/lib/stickers";
-import { FRAME_SHAPES, coverFit, frameClip, frameThumbPath, type FrameShape } from "@/lib/frames";
+import { DESIGN_COLORS } from "@/lib/design-colors";
+import { FRAME_SHAPES, GLYPH_FRAMES, GLYPH_FONT, coverFit, drawGlyph, frameClip, frameThumbPath, isGlyphFrame, type FrameShape } from "@/lib/frames";
 import "@/components/mockups/mockups.css";
 
 /** `side` is "back" for elements on the back of the tee; front elements have no side (so older designs stay valid). */
@@ -194,6 +195,18 @@ function FrameNode({ el, clamp, onSelect, onChange }: { el: FrameEl; clamp: any;
       }}
       sceneFunc={(ctx: any, shape: any) => {
         frameClip(ctx, el.shape, el.width, el.height);
+        if (isGlyphFrame(el.shape)) {
+          const c = ctx._context as CanvasRenderingContext2D;
+          const glyph = el.shape.slice(6);
+          const pr = ctx.getCanvas?.().getPixelRatio?.() ?? 2;
+          if (filled && image) {
+            const fit = coverFit(image.width, image.height, el.width, el.height, el.zoom, el.offX, el.offY);
+            drawGlyph(c, glyph, el.width, el.height, (g) => g.drawImage(image, fit.x, fit.y, fit.width, fit.height), pr);
+          } else if (!el.src) {
+            drawGlyph(c, glyph, el.width, el.height, (g) => { g.fillStyle = "#C9D6C8"; g.fillRect(0, 0, el.width, el.height); }, pr);
+          }
+          return;
+        }
         if (filled && image) {
           const fit = coverFit(image.width, image.height, el.width, el.height, el.zoom, el.offX, el.offY);
           ctx.save();
@@ -359,7 +372,10 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
 
   // Fonts: load the ones this design uses, then redraw the text once they're ready.
   const fontUses = useMemo(
-    () => elements.filter((el): el is TextEl => el.type === "text").map((el) => ({ name: el.fontFamily, bold: el.bold })),
+    () => [
+      ...elements.filter((el): el is TextEl => el.type === "text").map((el) => ({ name: el.fontFamily, bold: el.bold })),
+      ...(elements.some((el) => el.type === "frame" && isGlyphFrame(el.shape)) ? [{ name: GLYPH_FONT, bold: false }] : []),
+    ],
     [elements]
   );
   const fontKey = fontUses.map((u) => `${u.name ?? ""}:${u.bold ? 1 : 0}`).join("|");
@@ -401,7 +417,7 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
     addAndSelect({ id: newElementId(), type: "sticker", key, x: CENTER.x - 35, y: CENTER.y - 35, rotation: 0, width: 70, fill: newFill });
 
   const addFrame = (shape: FrameShape) =>
-    addAndSelect({ id: newElementId(), type: "frame", shape, x: CENTER.x - 75, y: CENTER.y - 75, rotation: 0, width: 150, height: shape === "arch" ? 190 : 150, src: null, zoom: 1, offX: 0, offY: 0 });
+    addAndSelect({ id: newElementId(), type: "frame", shape, x: CENTER.x - 75, y: CENTER.y - 75, rotation: 0, width: isGlyphFrame(shape) ? 120 : 150, height: shape === "arch" ? 190 : isGlyphFrame(shape) ? 160 : 150, src: null, zoom: 1, offX: 0, offY: 0 });
 
   const chooseFont = (name: string) => {
     const el = elements.find((e) => e.id === selectedId);
@@ -1049,6 +1065,22 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
                   </li>
                 ))}
               </ul>
+              <h3 className="drawer-sub">Letters and numbers</h3>
+              <p className="drawer-note">Your photo shows through the letter. A–Z, then a–z, then 0–9.</p>
+              <ul className="thumb-grid glyph-grid">
+                {GLYPH_FRAMES.map((g) => (
+                  <li key={g.key}>
+                    <button
+                      type="button"
+                      className={`thumb-btn glyph-btn${selectedFrame?.shape === g.key ? " active" : ""}`}
+                      aria-label={`${selectedFrame ? "Change to" : "Add"} letter ${g.name} frame`}
+                      onClick={() => (selectedFrame ? updateElement({ ...selectedFrame, shape: g.key }) : addFrame(g.key))}
+                    >
+                      {g.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
               {selectedFrame && (
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => addFrame(selectedFrame.shape)}>Add another frame</button>
               )}
@@ -1218,13 +1250,29 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
           {selectedEl && (
             <div className="properties-bar" ref={propertiesBarRef}>
               {selectedEl.type !== "frame" && (
-                <div className="field-group">
-                  <span className="panel-label">Color</span>
-                  <input
-                    type="color" className="swatch"
-                    value={selectedEl.fill ?? DEFAULT_FILL}
-                    onChange={(e) => updateElement({ ...selectedEl, fill: e.target.value })}
-                  />
+                <div className="field-group grow">
+                  <span className="panel-label">Colour</span>
+                  <div className="color-grid" role="group" aria-label="Colour">
+                    {DESIGN_COLORS.map((c) => {
+                      const on = (selectedEl.fill ?? DEFAULT_FILL).toLowerCase() === c.hex.toLowerCase();
+                      return (
+                        <button
+                          key={c.hex}
+                          type="button"
+                          className={`color-dot${on ? " active" : ""}`}
+                          style={{ background: c.hex }}
+                          title={c.name}
+                          aria-label={c.name}
+                          aria-pressed={on}
+                          onClick={() => updateElement({ ...selectedEl, fill: c.hex })}
+                        />
+                      );
+                    })}
+                    <label className="color-more" title="Pick any other colour">
+                      <span>More</span>
+                      <input type="color" value={selectedEl.fill ?? DEFAULT_FILL} onChange={(e) => updateElement({ ...selectedEl, fill: e.target.value })} />
+                    </label>
+                  </div>
                 </div>
               )}
               {selectedText && (
