@@ -42,6 +42,8 @@ export type ProductPreset = {
   elements: unknown[];
   art: { front: string | null; back: string | null };
   previews: Record<string, { front?: string; back?: string }>;
+  /** Colours that carry a design of their own, keyed by colour key (white, black...). */
+  variants?: Record<string, { elements: unknown[]; art: { front: string | null; back: string | null } }>;
 };
 
 export type Section = {

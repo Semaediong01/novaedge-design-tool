@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { bundleDiscounts, commissionFor, deliveryFor, effectivePrice, evaluateDiscount, lineTotal, money, variantSoldOut, type PricedLine } from "@/lib/pricing";
 import { loadBundleRules } from "@/lib/bundles";
 import { normalizeProduct } from "@/lib/products";
-import { productImage } from "@/lib/mockups";
+import { productImage, teeColorKey } from "@/lib/mockups";
 import type { Affiliate, DeliveryZone, Discount, Product } from "@/lib/types";
 
 export type CartInput = { productId: string; size: string; color: string; quantity: number; designId: string | null };
@@ -110,6 +110,9 @@ export async function priceCart(db: SupabaseClient, opts: Options): Promise<Cart
       return { ok: false, error: "The back of one of your designs wasn't saved. Open it in the designer and save it again." };
     }
     const quantity = item.designId ? 1 : item.quantity;
+    // A colour with its own design prints that design; every other colour prints the main one.
+    const colourKey = teeColorKey(item.color);
+    const presetArt = (colourKey && product.preset?.variants?.[colourKey]?.art) || product.preset?.art;
     const unitPrice = money(effectivePrice(product, now) + (hasBack ? backPrice : 0));
     priced.push({
       productId: product.id,
@@ -123,10 +126,10 @@ export async function priceCart(db: SupabaseClient, opts: Options): Promise<Cart
       color: item.color || null,
       designId: design?.id ?? null,
       // Products made from a design (Admin -> Create product) carry their own print artwork when sold as they are.
-      printUrl: design ? (design.print_url ?? null) : (product.preset?.art.front ?? null),
-      productionUrl: design ? (design.production_url ?? null) : (product.preset?.art.front ?? null),
-      backPrintUrl: design ? (hasBack ? (design.back_print_url ?? null) : null) : (product.preset?.art.back ?? null),
-      backProductionUrl: design ? (hasBack ? (design.back_production_url ?? null) : null) : (product.preset?.art.back ?? null),
+      printUrl: design ? (design.print_url ?? null) : (presetArt?.front ?? null),
+      productionUrl: design ? (design.production_url ?? null) : (presetArt?.front ?? null),
+      backPrintUrl: design ? (hasBack ? (design.back_print_url ?? null) : null) : (presetArt?.back ?? null),
+      backProductionUrl: design ? (hasBack ? (design.back_production_url ?? null) : null) : (presetArt?.back ?? null),
       designElements: design?.elements ?? null,
       lineTotal: lineTotal({ unitPrice, quantity }),
       discountShare: 0,

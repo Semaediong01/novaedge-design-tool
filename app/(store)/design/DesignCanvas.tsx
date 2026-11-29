@@ -65,6 +65,8 @@ export type ProductSaveInput = {
   elements: unknown[];
   art: { front: string | null; back: string | null };
   previews: Record<string, { front?: string; back?: string }>;
+  /** Colours that carry their own design (keyed by colour key): their elements and print artwork. */
+  variants?: Record<string, { elements: unknown[]; art: { front: string | null; back: string | null } }>;
 };
 export type ProductDraft = {
   id: string | null;
@@ -75,6 +77,8 @@ export type ProductDraft = {
   colors: string[];
   customizable: boolean;
   elements: unknown[];
+  /** Colours with their own design: colour key -> elements. */
+  variants?: Record<string, unknown[]>;
   save: (input: ProductSaveInput) => Promise<{ ok: true; id: string } | { ok: false; error: string }>;
 };
 
@@ -292,6 +296,11 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
     return isTee && symbolAllowed ? [newSymbol()] : [];
   });
   const [tplTitle, setTplTitle] = useState(templateDraft?.title ?? "");
+  // Admin: a colour can carry its own design. `elements` is the design on screen; `variants` holds the colours that have their own,
+  // `viewKey` says which of them is on screen (null = the main design), and `mainRef` keeps the main design while one is open.
+  const [variants, setVariants] = useState<Record<string, DesignElement[]>>(() => (productDraft?.variants ?? {}) as Record<string, DesignElement[]>);
+  const [viewKey, setViewKey] = useState<string | null>(null);
+  const mainRef = useRef<DesignElement[]>((productDraft?.elements as DesignElement[]) ?? []);
   const [pTitle, setPTitle] = useState(productDraft?.title ?? "");
   const [pDesc, setPDesc] = useState(productDraft?.description ?? "");
   const [pPrice, setPPrice] = useState(productDraft?.price ? String(productDraft.price) : "");
@@ -672,6 +681,33 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
     img.src = item.image_url;
   };
 
+  // Admin: keep the main design and each colour's own design apart while you switch colours.
+  const stashViews = () => (viewKey ? { vars: { ...variants, [viewKey]: elements }, main: mainRef.current } : { vars: variants, main: elements });
+  const showColorDesign = (name: string) => {
+    const { vars, main } = stashViews();
+    const k = teeColorKey(name);
+    setVariants(vars);
+    mainRef.current = main;
+    if (k && vars[k]) { setElements(vars[k]); setViewKey(k); } else { setElements(main); setViewKey(null); }
+    setSelectedId(null);
+    setColor(name);
+  };
+  const toggleOwnDesign = (on: boolean) => {
+    const k = teeColorKey(color);
+    if (!k) return;
+    if (on) {
+      mainRef.current = elements;
+      setVariants((v) => ({ ...v, [k]: elements }));
+      setViewKey(k);
+    } else {
+      if (!window.confirm(`Go back to the main design on ${color}? Its own design will be removed.`)) return;
+      setVariants((v) => { const n = { ...v }; delete n[k]; return n; });
+      setElements(mainRef.current);
+      setViewKey(null);
+      setSelectedId(null);
+    }
+  };
+
   // Admin: turn the design on the mockup into a product. Makes print artwork and a preview for every colour sold.
   const handleSaveProduct = async () => {
     if (!productDraft) return;
@@ -683,13 +719,22 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
       if (!title) throw new Error("Give the product a name first.");
       if (!Number.isFinite(price) || price <= 0) throw new Error("Enter the price.");
       if (pColors.length === 0) throw new Error("Pick at least one colour to sell.");
-      const mine = elements.filter((el) => el.type !== "symbol");
+      // The main design, plus any colour that has its own (only colours being sold count; a copy identical to the main design is dropped).
+      const { vars, main } = stashViews();
+      const strip = (els: DesignElement[]) => els.filter((el) => el.type !== "symbol");
+      const mine = strip(main);
       if (mine.length === 0) throw new Error("Add a design to the tee first.");
+      const soldKeys = [...new Set(pColors.map((c) => teeColorKey(c)).filter((k): k is TeeColor => Boolean(k)))];
+      const ownSets: Record<string, DesignElement[]> = {};
+      for (const k of soldKeys) {
+        const own = vars[k] ? strip(vars[k]) : null;
+        if (own && own.length > 0 && JSON.stringify(own) !== JSON.stringify(mine)) ownSets[k] = own;
+      }
 
-      await loadFonts(fontUses);
+      await loadFonts([...fontUses, ...Object.values(vars).flat().filter((el): el is TextEl => el.type === "text").map((el) => ({ name: el.fontFamily, bold: el.bold }))]);
       const supabase = createClient();
       const pid = productId ?? crypto.randomUUID();
-      const stamp = Date.now();
+      const stamp = crypto.randomUUID().slice(0, 8);
       const put = async (blob: Blob, name: string) => {
         const path = `products/${pid}/${name}-${stamp}.png`;
         const { error } = await supabase.storage.from("product-images").upload(path, blob, { contentType: "image/png" });
@@ -704,49 +749,69 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
           img.onerror = () => reject(new Error("A mockup picture couldn't be loaded."));
           img.src = src;
         });
+      const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-      const sides: Side[] = ["front", ...(!isCap && mine.some((el) => sideOf(el) === "back") ? (["back"] as Side[]) : [])];
       const art: { front: string | null; back: string | null } = { front: null, back: null };
-      const shots: Partial<Record<Side, HTMLImageElement>> = {};
-      for (const sd of sides) {
-        setSaveStatus(`Making the ${sd} print artwork…`);
-        let shot: string | null = null;
-        for (const ratio of [8, 5, 3]) {
-          const candidate = snapshot({ ratio, crop: true, hideGarment: true, side: sd });
-          if (candidate && candidate.length > 2000) { shot = candidate; break; }
-        }
-        if (!shot) throw new Error("The canvas isn't ready yet.");
-        art[sd] = await put(await (await fetch(shot)).blob(), `${sd}-art`);
-        shots[sd] = await load(shot);
-      }
-
-      // A preview of the design on every colour, built from the same mockup layers the designer uses.
+      const variantsOut: Record<string, { elements: unknown[]; art: { front: string | null; back: string | null } }> = {};
       const previews: Record<string, { front?: string; back?: string }> = {};
-      const keys = [...new Set(pColors.map((c) => teeColorKey(c)).filter((k): k is TeeColor => Boolean(k)))];
+      const jobs: { key: string | null; els: DesignElement[]; keys: TeeColor[] }[] = [
+        { key: null, els: mine, keys: soldKeys.filter((k) => !ownSets[k]) },
+        ...Object.entries(ownSets).map(([k, els]) => ({ key: k, els, keys: [k as TeeColor] })),
+      ];
       let done = 0;
-      for (const key of keys) {
-        for (const sd of sides) {
-          setSaveStatus(`Making previews (${++done}/${keys.length * sides.length})…`);
-          const layers = garmentLayers(base, key, sd);
-          const [bare, shade, light] = await Promise.all([load(layers.bare), load(layers.shade), load(layers.light)]);
-          const canvas = document.createElement("canvas");
-          canvas.width = 1000; canvas.height = 1000;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) throw new Error("Couldn't make the previews.");
-          const k = 1000 / LOGICAL_SIZE;
-          ctx.drawImage(bare, 0, 0, 1000, 1000);
-          const a = shots[sd];
-          if (a) ctx.drawImage(a, area.x * k, area.y * k, area.width * k, area.height * k);
-          ctx.drawImage(shade, 0, 0, 1000, 1000);
-          if (layers.lightOpacity > 0) { ctx.globalAlpha = layers.lightOpacity; ctx.drawImage(light, 0, 0, 1000, 1000); ctx.globalAlpha = 1; }
-          const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-          if (!blob) throw new Error("Couldn't make the previews.");
-          previews[key] = { ...previews[key], [sd]: await put(blob, `${key}-${sd}`) };
+      const total = jobs.reduce((n, j) => n + j.keys.length, 0);
+      try {
+        for (const job of jobs) {
+          // Put this design on the canvas so it can be photographed.
+          await Promise.all(job.els.map((el) => ((el as { src?: string | null }).src ? load((el as { src: string }).src).catch(() => null) : null))); // pictures are cached before they are drawn
+          setElements(job.els);
+          setSelectedId(null);
+          await pause(job.key ? 900 : 300);
+          const sides: Side[] = ["front", ...(!isCap && job.els.some((el) => sideOf(el) === "back") ? (["back"] as Side[]) : [])];
+          const jobArt: { front: string | null; back: string | null } = { front: null, back: null };
+          const shots: Partial<Record<Side, HTMLImageElement>> = {};
+          for (const sd of sides) {
+            setSaveStatus(job.key ? `Making the ${sd} print artwork for ${job.key}…` : `Making the ${sd} print artwork…`);
+            let shot: string | null = null;
+            for (const ratio of [8, 5, 3]) {
+              const candidate = snapshot({ ratio, crop: true, hideGarment: true, side: sd });
+              if (candidate && candidate.length > 2000) { shot = candidate; break; }
+            }
+            if (!shot) throw new Error("The canvas isn't ready yet.");
+            jobArt[sd] = await put(await (await fetch(shot)).blob(), `${job.key ? job.key + "-" : ""}${sd}-art`);
+            shots[sd] = await load(shot);
+          }
+          if (job.key) variantsOut[job.key] = { elements: job.els, art: jobArt };
+          else { art.front = jobArt.front; art.back = jobArt.back; }
+
+          // A preview on each colour this design is for, built from the same mockup layers the designer uses.
+          for (const key of job.keys) {
+            for (const sd of sides) {
+              setSaveStatus(`Making previews (${++done}/${total})…`);
+              const layers = garmentLayers(base, key, sd);
+              const [bare, shade, light] = await Promise.all([load(layers.bare), load(layers.shade), load(layers.light)]);
+              const canvas = document.createElement("canvas");
+              canvas.width = 1000; canvas.height = 1000;
+              const ctx = canvas.getContext("2d");
+              if (!ctx) throw new Error("Couldn't make the previews.");
+              const k = 1000 / LOGICAL_SIZE;
+              ctx.drawImage(bare, 0, 0, 1000, 1000);
+              const a = shots[sd];
+              if (a) ctx.drawImage(a, area.x * k, area.y * k, area.width * k, area.height * k);
+              ctx.drawImage(shade, 0, 0, 1000, 1000);
+              if (layers.lightOpacity > 0) { ctx.globalAlpha = layers.lightOpacity; ctx.drawImage(light, 0, 0, 1000, 1000); ctx.globalAlpha = 1; }
+              const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+              if (!blob) throw new Error("Couldn't make the previews.");
+              previews[key] = { ...previews[key], [sd]: await put(blob, `${key}-${sd}`) };
+            }
+          }
         }
+      } finally {
+        setElements(viewKey ? vars[viewKey] ?? main : main); // back to what was on screen
       }
 
       setSaveStatus("Saving the product…");
-      const result = await productDraft.save({ id: pid, base, title, description: pDesc.trim(), price, colors: pColors, customizable: pCustomizable, elements: mine, art, previews });
+      const result = await productDraft.save({ id: pid, base, title, description: pDesc.trim(), price, colors: pColors, customizable: pCustomizable, elements: mine, art, previews, variants: variantsOut });
       if (!result.ok) throw new Error(result.error);
       if (!productId) {
         router.push(`/admin/products/${result.id}?saved=1`); // set promo, affiliate rate and stock there
@@ -936,7 +1001,7 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
             {product.colors.map((c) => {
               const hex = isTee ? teeColorHex(c) : null;
               return hex ? (
-                <button key={c} type="button" className={`color-dot${c === color ? " active" : ""}`} style={{ background: hex }} title={c} aria-label={c} aria-pressed={c === color} onClick={() => setColor(c)} />
+                <button key={c} type="button" className={`color-dot${c === color ? " active" : ""}`} style={{ background: hex }} title={c} aria-label={c} aria-pressed={c === color} onClick={() => (isProductMode ? showColorDesign(c) : setColor(c))} />
               ) : (
                 <button key={c} type="button" className={`chip${c === color ? " active" : ""}`} aria-pressed={c === color} onClick={() => setColor(c)}>
                   {c}
@@ -945,6 +1010,13 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
             })}
             <span className="swatch-name">{color}</span>
           </div>
+        )}
+        {isProductMode && teeColorKey(color) && (
+          <label className="own-design">
+            <input type="checkbox" checked={Boolean(viewKey)} onChange={(e) => toggleOwnDesign(e.target.checked)} />
+            <span>{viewKey ? `${color} has its own design. Edit it here.` : `Use a different design on ${color}`}</span>
+            {Object.keys(variants).length + (viewKey && !variants[viewKey] ? 1 : 0) > 0 && <small className="muted"> Colours with their own design: {Object.keys({ ...variants, ...(viewKey ? { [viewKey]: 1 } : {}) }).join(", ")}</small>}
+          </label>
         )}
       </div>
 

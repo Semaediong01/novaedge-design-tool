@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getProduct } from "@/lib/products";
 import { createClient } from "@/lib/supabase/server";
-import { mockupBase } from "@/lib/mockups";
+import { mockupBase, teeColorKey } from "@/lib/mockups";
 import { effectivePrice } from "@/lib/pricing";
 import { getBackPrintPrice, getTemplates } from "@/lib/store-data";
 import { getLibrary } from "@/lib/library";
@@ -88,7 +88,7 @@ export default async function DesignPage({
         allowUploads: product.allow_uploads,
         soldOutVariants: product.sold_out_variants,
         backPrice: base === "tee" ? await getBackPrintPrice() : 0,
-        presetElements: product.preset?.elements,
+        presetElements: product.preset?.variants?.[teeColorKey(color ?? product.colors[0]) ?? ""]?.elements ?? product.preset?.elements,
       }}
       templates={templates}
       library={await getLibrary()}

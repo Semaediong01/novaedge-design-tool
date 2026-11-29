@@ -49,7 +49,16 @@ export async function saveDesignedProduct(input: ProductSaveInput): Promise<Resu
   if (Object.keys(previews).length === 0) return { ok: false, error: "The previews weren't saved. Try again." };
 
   const cap = input.base === "cap";
-  const preset = { base: cap ? "cap" : "tee", elements, art, previews };
+  const soldKeys = new Set(colors.map((c) => teeColorKey(c)).filter(Boolean));
+  const variants: Record<string, { elements: unknown[]; art: { front: string | null; back: string | null } }> = {};
+  for (const [key, v] of Object.entries(input.variants ?? {})) {
+    const k = teeColorKey(key);
+    if (!k || !soldKeys.has(k) || !Array.isArray(v?.elements)) continue;
+    const els = v.elements.slice(0, 200).filter((el): el is Record<string, unknown> => Boolean(el) && typeof el === "object" && ELEMENT_TYPES.has(String((el as { type?: unknown }).type)));
+    const vart = { front: ownUrl(v.art?.front), back: ownUrl(v.art?.back) };
+    if (els.length > 0 && (vart.front || vart.back)) variants[k] = { elements: els, art: vart };
+  }
+  const preset = { base: cap ? "cap" : "tee", elements, art, previews, variants };
   const customizable = Boolean(input.customizable);
 
   const { data: existing } = await supabase.from("products").select("id").eq("id", input.id).maybeSingle();
