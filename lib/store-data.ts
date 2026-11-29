@@ -14,6 +14,18 @@ export const DEFAULT_CONTENT: SiteContent = {
   contact_email: "",
   contact_phone: "",
   instagram: "",
+  signup_title: "Get 10% off your first order",
+  signup_text: "Leave your email and we'll give you a welcome code. For first-time customers only.",
+  why_title: "Why Nova Edge?",
+  why_1_title: "Made for you",
+  why_1_text: "Start with a clean piece and make it yours. We make it and deliver it to you.",
+  why_2_title: "Customizing costs nothing extra",
+  why_2_text: "Add your own text, pictures and designs. The price you see is the price you pay.",
+  why_3_title: "Easy to order",
+  why_3_text: "Pick your piece, design it and pay securely with Paystack.",
+  pdp_note_1: "We deliver it to you.",
+  pdp_note_2: "Customizing costs nothing extra.",
+  pdp_note_3: "Secure payment with Paystack.",
 };
 
 export async function getSiteContent(): Promise<SiteContent> {

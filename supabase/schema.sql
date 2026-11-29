@@ -471,3 +471,21 @@ insert into public.pages (kind, slug, title, body, sort_order) values
   ('page', 'privacy-policy', 'Privacy policy', E'Add what personal details you collect (name, email, phone, delivery address), why, who sees them (for example Paystack for payments) and how customers can ask you to delete them.', 4),
   ('page', 'terms-of-service', 'Terms of service', E'Add the rules for using the store and placing orders here.', 5)
 on conflict (slug) do nothing;
+
+-- ---------------------------------------------------------------- email sign-ups and the welcome discount
+alter table public.discounts add column if not exists first_order_only boolean not null default false;  -- only customers with no paid order yet
+
+create table if not exists public.subscribers (
+  id uuid primary key default gen_random_uuid(),
+  email text not null,
+  code text,                                   -- the welcome discount code given to this person
+  source text not null default 'site',
+  unsubscribed boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists subscribers_email_key on public.subscribers (lower(email));
+alter table public.subscribers enable row level security;
+drop policy if exists "subscribers admin all" on public.subscribers;
+create policy "subscribers admin all" on public.subscribers for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+-- Sign-ups are written by the server with the service key, so there is no public insert policy.

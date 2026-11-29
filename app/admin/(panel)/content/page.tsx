@@ -17,7 +17,7 @@ export default async function AdminContent({ searchParams }: { searchParams: Pro
       <div className="ad-head">
         <div>
           <h1>Store wording</h1>
-          <p>The announcement bar, the home page hero, the footer and your contact details.</p>
+          <p>Every heading and line of text on the store. Tip: while you are signed in as admin, you can also click the small ✎ pencil next to a heading on the store itself to change it on the spot.</p>
         </div>
       </div>
 

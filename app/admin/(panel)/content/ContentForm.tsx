@@ -4,10 +4,25 @@
 import { useState } from "react";
 import type { SiteContent } from "@/lib/types";
 import { saveContent } from "./actions";
+import { TEXT_FIELDS, type TextKey } from "@/lib/content-fields";
 import "../products/products.css";
 
 function Count({ value, max }: { value: string; max: number }) {
   return <span className="ct-count" style={{ display: "block" }}>{value.length} / {max}</span>;
+}
+
+function TextField({ k, content }: { k: TextKey; content: SiteContent }) {
+  const f = TEXT_FIELDS[k];
+  return (
+    <label className="field-group">
+      <span className="panel-label">{f.label}</span>
+      {f.multiline ? (
+        <textarea className="field" name={k} rows={2} maxLength={f.max} defaultValue={content[k]} />
+      ) : (
+        <input className="field" name={k} maxLength={f.max} defaultValue={content[k]} />
+      )}
+    </label>
+  );
 }
 
 export default function ContentForm({ content }: { content: SiteContent }) {
@@ -84,6 +99,23 @@ export default function ContentForm({ content }: { content: SiteContent }) {
           <span className="panel-label">Instagram (handle or link)</span>
           <input className="field" name="instagram" maxLength={100} defaultValue={content.instagram} placeholder="@novaedge" />
         </label>
+      </section>
+
+      <section className="form-block">
+        <h2>Email sign-up box</h2>
+        <p className="form-note">Shown on the home page and in the footer. The discount percentage is set in Email sign-ups.</p>
+        {(["signup_title", "signup_text"] as TextKey[]).map((k) => <TextField key={k} k={k} content={content} />)}
+      </section>
+
+      <section className="form-block">
+        <h2>Home page: why Nova Edge</h2>
+        {(["why_title", "why_1_title", "why_1_text", "why_2_title", "why_2_text", "why_3_title", "why_3_text"] as TextKey[]).map((k) => <TextField key={k} k={k} content={content} />)}
+      </section>
+
+      <section className="form-block">
+        <h2>Product page notes</h2>
+        <p className="form-note">Short lines shown under the Add to cart button on every product. Leave one blank to hide it.</p>
+        {(["pdp_note_1", "pdp_note_2", "pdp_note_3"] as TextKey[]).map((k) => <TextField key={k} k={k} content={content} />)}
       </section>
 
       <button type="submit" className="btn btn-lg">Save wording</button>

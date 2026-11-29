@@ -117,6 +117,7 @@ export type Discount = {
   ends_at: string | null;
   usage_limit: number | null;
   used_count: number;
+  first_order_only?: boolean;
   active: boolean;
   created_at: string;
 };
@@ -161,6 +162,18 @@ export type SiteContent = {
   contact_email: string;
   contact_phone: string;
   instagram: string;
+  signup_title: string;
+  signup_text: string;
+  why_title: string;
+  why_1_title: string;
+  why_1_text: string;
+  why_2_title: string;
+  why_2_text: string;
+  why_3_title: string;
+  why_3_text: string;
+  pdp_note_1: string;
+  pdp_note_2: string;
+  pdp_note_3: string;
 };
 
 export type CartLine = {

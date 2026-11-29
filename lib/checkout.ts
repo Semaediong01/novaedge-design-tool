@@ -150,7 +150,17 @@ export async function priceCart(db: SupabaseClient, opts: Options): Promise<Cart
   const code = text(opts.code, 40).toUpperCase();
   if (code) {
     const { data } = await db.from("discounts").select("*").eq("code", code).maybeSingle();
-    const result = evaluateDiscount((data as Discount | null) ?? null, afterBundle, now);
+    const row = (data as Discount | null) ?? null;
+    let firstOrderError: string | null = null;
+    if (row?.first_order_only) {
+      // Welcome codes are for a customer's first order only.
+      if (!opts.user) firstOrderError = "Log in to use this code. It is for first orders only.";
+      else {
+        const { count } = await db.from("orders").select("id", { count: "exact", head: true }).eq("user_id", opts.user.id).eq("payment_status", "paid");
+        if ((count ?? 0) > 0) firstOrderError = "This code is for first orders only.";
+      }
+    }
+    const result = firstOrderError ? ({ ok: false, error: firstOrderError } as const) : evaluateDiscount(row, afterBundle, now);
     if (result.ok) {
       discount = { code: result.code, amount: result.amount };
       shares = result.shares;

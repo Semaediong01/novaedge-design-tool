@@ -1,14 +1,14 @@
 // components/mockups/ProductView.tsx — product page body: gallery that follows the chosen colour, plus the buy box
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { naira } from "@/lib/format";
 import { mockupBase, productImage, teeColorKey } from "@/lib/mockups";
 import ProductActions from "@/components/ProductActions";
 import { effectivePrice, promoActive } from "@/lib/pricing";
 import type { Product } from "@/lib/types";
 
-export default function ProductView({ product }: { product: Product }) {
+export default function ProductView({ product, extra }: { product: Product; extra?: ReactNode }) {
   const [color, setColor] = useState(product.colors[0] ?? "");
   const base = mockupBase(product);
   const tee = base === "tee";
@@ -66,6 +66,7 @@ export default function ProductView({ product }: { product: Product }) {
         {tee && !product.preset && <p className="muted">Comes with the small Nova Edge symbol on the chest. Open the designer to make it bigger, smaller, move it or remove it.</p>}
         {product.description && <p className="pdp-desc">{product.description}</p>}
         <ProductActions product={product} color={color} onColorChange={(c) => { setColor(c); setPicked(0); }} />
+        {extra}
       </div>
     </div>
   );

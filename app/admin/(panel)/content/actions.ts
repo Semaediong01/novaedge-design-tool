@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { logAction } from "@/lib/audit";
 import { DEFAULT_CONTENT, getSiteContent } from "@/lib/store-data";
+import { TEXT_FIELDS, TEXT_KEYS } from "@/lib/content-fields";
 import type { SiteContent } from "@/lib/types";
 
 const text = (v: FormDataEntryValue | null) => String(v ?? "").replace(/\s+/g, " ").trim();
@@ -22,22 +23,15 @@ export async function saveContent(formData: FormData) {
     if (line) announcements.push(line);
   }
 
-  const limits: { key: Exclude<keyof SiteContent, "announcements">; label: string; max: number; required?: boolean }[] = [
-    { key: "hero_eyebrow", label: "Hero small heading", max: 40 },
-    { key: "hero_title", label: "Hero title", max: 60, required: true },
-    { key: "hero_accent", label: "Hero accent line", max: 60 },
-    { key: "hero_sub", label: "Hero text", max: 240 },
-    { key: "footer_tagline", label: "Footer tagline", max: 140 },
-    { key: "contact_email", label: "Contact email", max: 120 },
-    { key: "contact_phone", label: "Contact phone", max: 30 },
-    { key: "instagram", label: "Instagram", max: 100 },
-  ];
-  const next: SiteContent = { ...DEFAULT_CONTENT, announcements };
-  for (const f of limits) {
-    const v = text(formData.get(f.key));
+  const before = await getSiteContent();
+  const next: SiteContent = { ...before, announcements };
+  for (const key of TEXT_KEYS) {
+    if (!formData.has(key)) continue; // a field the form didn't send keeps its current wording
+    const f = TEXT_FIELDS[key];
+    const v = text(formData.get(key));
     if (f.required && !v) back("error", `${f.label} can't be empty.`);
     if (v.length > f.max) back("error", `${f.label} is too long (${f.max} characters at most).`);
-    next[f.key] = v;
+    next[key] = v;
   }
   if (next.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.contact_email)) back("error", "That contact email doesn't look right.");
   if (next.contact_phone && !/^[0-9+()\-\s]{6,30}$/.test(next.contact_phone)) back("error", "The phone number can only use digits, spaces, + and -.");
@@ -46,7 +40,6 @@ export async function saveContent(formData: FormData) {
   }
 
   const supabase = await createClient();
-  const before = await getSiteContent();
   const { error } = await supabase.from("site_settings").upsert({ key: "content", value: { ...before, ...next }, updated_at: new Date().toISOString() });
   if (error) back("error", "Couldn't save. Try again.");
 
@@ -66,4 +59,22 @@ export async function resetContent() {
   revalidatePath("/", "layout");
   revalidatePath("/admin/content");
   back("reset");
+}
+
+/** Edit one line of store wording straight from the store page (used by the pencil buttons admins see). */
+export async function saveContentField(key: string, value: string): Promise<{ ok: true; value: string } | { ok: false; error: string }> {
+  const user = await requireAdmin();
+  if (!(TEXT_KEYS as string[]).includes(key)) return { ok: false, error: "That text can't be edited here." };
+  const f = TEXT_FIELDS[key as keyof typeof TEXT_FIELDS];
+  const v = text(value);
+  if (f.required && !v) return { ok: false, error: `${f.label} can't be empty.` };
+  if (v.length > f.max) return { ok: false, error: `${f.label} is too long (${f.max} characters at most).` };
+  const before = await getSiteContent();
+  const supabase = await createClient();
+  const { error } = await supabase.from("site_settings").upsert({ key: "content", value: { ...before, [key]: v }, updated_at: new Date().toISOString() });
+  if (error) return { ok: false, error: "Couldn't save. Try again." };
+  await logAction(user, "content.update", "site_settings", "content", { changed: [key] });
+  revalidatePath("/", "layout");
+  revalidatePath("/admin/content");
+  return { ok: true, value: v };
 }

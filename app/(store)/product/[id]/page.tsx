@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProduct } from "@/lib/products";
-import { getTemplates } from "@/lib/store-data";
+import { getSiteContent, getTemplates } from "@/lib/store-data";
+import Editable from "@/components/Editable";
 import { createClient } from "@/lib/supabase/server";
 import { loadBundleRules } from "@/lib/bundles";
 import { naira } from "@/lib/format";
@@ -19,6 +20,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const product = await getProduct(id);
   if (!product) notFound();
+  const content = await getSiteContent();
   const templates = product.customizable && product.in_stock ? await getTemplates(product.category) : [];
 
   // "Buy X, get this cheaper" offers that apply to this product.
@@ -31,10 +33,17 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   return (
     <main className="container section">
       <p className="crumbs">
-        <Link href="/shop">Shop</Link> / <Link href={`/shop?category=${encodeURIComponent(product.category)}`}>{product.category}</Link>
+        <Link href="/shop">Shop</Link> / <Link href={`/shop?category=${encodeURIComponent(product.category)}`}>{product.category}</Link> / {product.title}
       </p>
 
-      <ProductView product={product} />
+      <ProductView
+        product={product}
+        extra={
+          <ul className="pdp-trust">
+            {([1, 2, 3] as const).map((n) => content[`pdp_note_${n}`] ? <li key={n}><Editable field={`pdp_note_${n}`} value={content[`pdp_note_${n}`]} /></li> : null)}
+          </ul>
+        }
+      />
 
       {offers.map((o) => {
         const t = triggers.find((x) => x.id === o.trigger_product_id);

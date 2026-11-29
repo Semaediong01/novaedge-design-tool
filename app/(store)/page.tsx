@@ -5,20 +5,23 @@ import { Palette, Shirt, ShieldCheck } from "lucide-react";
 import { getHomeProducts } from "@/lib/products";
 import { getSiteContent } from "@/lib/store-data";
 import ProductCard from "@/components/ProductCard";
+import Editable from "@/components/Editable";
+import NewsletterSignup from "@/components/NewsletterSignup";
+import { getWelcomeOffer } from "@/lib/welcome";
 
 export default async function HomePage() {
-  const [products, content] = await Promise.all([getHomeProducts(8), getSiteContent()]);
+  const [products, content, offer] = await Promise.all([getHomeProducts(8), getSiteContent(), getWelcomeOffer()]);
 
   return (
     <main>
       <section className="hero">
         <div className="container hero-grid">
           <div className="hero-copy">
-            <p className="eyebrow">{content.hero_eyebrow}</p>
+            <p className="eyebrow"><Editable field="hero_eyebrow" value={content.hero_eyebrow} /></p>
             <h1 className="hero-title">
-              {content.hero_title} <em>{content.hero_accent}</em>
+              <Editable field="hero_title" value={content.hero_title} /> <em><Editable field="hero_accent" value={content.hero_accent} /></em>
             </h1>
-            <p className="hero-sub">{content.hero_sub}</p>
+            <p className="hero-sub"><Editable field="hero_sub" value={content.hero_sub} /></p>
             <div className="hero-cta">
               <Link href="/shop" className="btn btn-lg">
                 Shop now
@@ -89,6 +92,18 @@ export default async function HomePage() {
         )}
       </section>
 
+      <section className="container section why-section">
+        <h2><Editable field="why_title" value={content.why_title} /></h2>
+        <div className="why-grid">
+          {([1, 2, 3] as const).map((n) => (
+            <div key={n} className="why-card">
+              <h3><Editable field={`why_${n}_title`} value={content[`why_${n}_title`]} /></h3>
+              <p><Editable field={`why_${n}_text`} value={content[`why_${n}_text`]} /></p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <section className="steps-band">
         <div className="container">
           <p className="eyebrow">Design your own</p>
@@ -109,6 +124,14 @@ export default async function HomePage() {
           </Link>
         </div>
       </section>
+
+      {offer.enabled && (
+        <section className="container section signup-band">
+          <h2><Editable field="signup_title" value={content.signup_title} /></h2>
+          <p><Editable field="signup_text" value={content.signup_text} /></p>
+          <NewsletterSignup />
+        </section>
+      )}
     </main>
   );
 }
