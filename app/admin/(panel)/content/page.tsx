@@ -17,7 +17,7 @@ export default async function AdminContent({ searchParams }: { searchParams: Pro
       <div className="ad-head">
         <div>
           <h1>Store wording</h1>
-          <p>Every heading and line of text on the store. Tip: while you are signed in as admin, you can also click the small ✎ pencil next to a heading on the store itself to change it on the spot.</p>
+          <p>Every heading and line of text on the store. Prefer to edit on the page itself? <a href="/edit-mode?on=1&next=/" className="text-link">Edit text on the store</a> shows a small ✎ next to each line only while you are in editing mode. Visitors never see it.</p>
         </div>
       </div>
 

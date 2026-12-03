@@ -331,6 +331,15 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
   const stageRef = useRef<any>(null);
   const guideRectRef = useRef<any>(null);
   const canvasWrapRef = useRef<HTMLDivElement>(null);
+  // The designer fills the screen below the site header, so it measures where it starts.
+  const studioRef = useRef<HTMLDivElement>(null);
+  const [studioTop, setStudioTop] = useState(0);
+  useEffect(() => {
+    const measure = () => { const el = studioRef.current; if (el) setStudioTop(Math.round(el.getBoundingClientRect().top + window.scrollY)); };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
   const propertiesBarRef = useRef<HTMLDivElement>(null);
   const symbolPanelRef = useRef<HTMLDivElement>(null);
   const toolRailRef = useRef<HTMLDivElement>(null);
@@ -928,7 +937,7 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
   };
 
   return (
-    <div className={`workspace${isAdminMode ? "" : " studio"}`}>
+    <div ref={studioRef} className={`workspace${isAdminMode ? "" : " studio"}`} style={studioTop ? ({ "--studio-top": `${studioTop}px` } as React.CSSProperties) : undefined}>
       <h1 className="workspace-title">{isTemplateMode ? (templateId ? "Edit template" : "New template") : isProductMode ? (productId ? "Edit design product" : `Create ${isCap ? "cap" : "tee"} from a design`) : product.title}</h1>
 
       {isTemplateMode && templateDraft && (
@@ -1059,51 +1068,10 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
         {/* Tool drawer: what the chosen tool offers */}
         <div className="tool-drawer" ref={drawerRef}>
           <div className="inspector">
-          {isTee && !isCap && side === "front" && (
-            <div className="symbol-panel" ref={symbolPanelRef}>
-              <div className="symbol-panel-head">
-                <strong>Nova Edge symbol</strong>
-                <span className="muted">{hasSymbol ? "On your chest. Drag it on the shirt, or use these controls." : "Removed. Your tee will be completely plain."}</span>
-              </div>
-              {hasSymbol && symbolEl ? (
-                <div className="symbol-controls">
-                  <label className="field-group grow">
-                    <span className="panel-label">Size</span>
-                    <input type="range" min={SYMBOL_MIN} max={SYMBOL_MAX} step={1} value={Math.round(symbolEl.width)} onChange={(e) => setSymbolWidth(Number(e.target.value))} aria-label="Symbol size" />
-                  </label>
-                  <div className="field-group">
-                    <span className="panel-label">Colour</span>
-                    <div className="option-row" role="group" aria-label="Symbol colour">
-                      {(["auto", "white", "black", "green"] as SymbolTone[]).map((t) => (
-                        <button key={t} type="button" className={`chip${symbolEl.tone === t ? " active" : ""}`} aria-pressed={symbolEl.tone === t} onClick={() => updateElement({ ...symbolEl, tone: t })}>
-                          {t === "auto" ? "Auto" : t[0].toUpperCase() + t.slice(1)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="symbol-actions">
-                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => updateElement({ ...symbolEl, x: SYMBOL_DEFAULT.x, y: SYMBOL_DEFAULT.y, width: SYMBOL_DEFAULT.width, rotation: 0 })}>
-                      <RotateCcw size={14} /> Reset
-                    </button>
-                    <button type="button" className="btn btn-sm btn-danger" onClick={removeSymbol}>
-                      <Trash2 size={14} /> Remove symbol
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="symbol-actions">
-                  <button type="button" className="btn btn-sm" onClick={addSymbol}>
-                    Add the symbol back
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
           {selectedEl && (
             <div className="properties-bar" ref={propertiesBarRef}>
               {selectedEl.type !== "frame" && (
-                <div className="field-group grow">
+                <div className="field-group grow pb-colour">
                   <span className="panel-label">Colour</span>
                   <div className="color-grid" role="group" aria-label="Colour">
                     {DESIGN_COLORS.map((c) => {
@@ -1195,26 +1163,6 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
             <p className="empty-hint">Select something on the shirt to edit it. Drag the corners to resize.</p>
           )}
 
-          {!isAdminMode && (printPreview || printUrl) && (
-            <div className="print-ready">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={(printPreview ?? printUrl) as string} alt="Print-ready design" />
-              <div className="print-ready-actions">
-                <span className="panel-label" style={{ marginBottom: "0.1rem" }}>Print-ready file</span>
-                <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-                  <a href={(printPreview ?? printUrl) as string} download={`novaedge-design-${designId ?? "draft"}.png`} className="btn btn-sm btn-ghost">
-                    <Download size={15} /> Download
-                  </a>
-                  {added && (
-                    <Link href="/cart" className="btn btn-sm btn-green">
-                      View cart
-                    </Link>
-                  )}
-                </div>
-                {cartStatus && <p className="cart-status" role="status">{cartStatus}</p>}
-              </div>
-            </div>
-          )}
           </div>
           {tab === "text" && (
             <>
@@ -1371,6 +1319,69 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
               </ul>
             </>
           )}
+          <div className="inspector inspector-foot">
+          {isTee && !isCap && side === "front" && (
+            <div className="symbol-panel" ref={symbolPanelRef}>
+              <div className="symbol-panel-head">
+                <strong>Nova Edge symbol</strong>
+                <span className="muted">{hasSymbol ? "On your chest. Drag it on the shirt, or use these controls." : "Removed. Your tee will be completely plain."}</span>
+              </div>
+              {hasSymbol && symbolEl ? (
+                <div className="symbol-controls">
+                  <label className="field-group grow">
+                    <span className="panel-label">Size</span>
+                    <input type="range" min={SYMBOL_MIN} max={SYMBOL_MAX} step={1} value={Math.round(symbolEl.width)} onChange={(e) => setSymbolWidth(Number(e.target.value))} aria-label="Symbol size" />
+                  </label>
+                  <div className="field-group">
+                    <span className="panel-label">Colour</span>
+                    <div className="option-row" role="group" aria-label="Symbol colour">
+                      {(["auto", "white", "black", "green"] as SymbolTone[]).map((t) => (
+                        <button key={t} type="button" className={`chip${symbolEl.tone === t ? " active" : ""}`} aria-pressed={symbolEl.tone === t} onClick={() => updateElement({ ...symbolEl, tone: t })}>
+                          {t === "auto" ? "Auto" : t[0].toUpperCase() + t.slice(1)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="symbol-actions">
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => updateElement({ ...symbolEl, x: SYMBOL_DEFAULT.x, y: SYMBOL_DEFAULT.y, width: SYMBOL_DEFAULT.width, rotation: 0 })}>
+                      <RotateCcw size={14} /> Reset
+                    </button>
+                    <button type="button" className="btn btn-sm btn-danger" onClick={removeSymbol}>
+                      <Trash2 size={14} /> Remove symbol
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="symbol-actions">
+                  <button type="button" className="btn btn-sm" onClick={addSymbol}>
+                    Add the symbol back
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {!isAdminMode && (printPreview || printUrl) && (
+            <div className="print-ready">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={(printPreview ?? printUrl) as string} alt="Print-ready design" />
+              <div className="print-ready-actions">
+                <span className="panel-label" style={{ marginBottom: "0.1rem" }}>Print-ready file</span>
+                <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+                  <a href={(printPreview ?? printUrl) as string} download={`novaedge-design-${designId ?? "draft"}.png`} className="btn btn-sm btn-ghost">
+                    <Download size={15} /> Download
+                  </a>
+                  {added && (
+                    <Link href="/cart" className="btn btn-sm btn-green">
+                      View cart
+                    </Link>
+                  )}
+                </div>
+                {cartStatus && <p className="cart-status" role="status">{cartStatus}</p>}
+              </div>
+            </div>
+          )}
+          </div>
         </div>
 
         {/* Canvas + properties */}
