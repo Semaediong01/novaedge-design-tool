@@ -621,3 +621,47 @@ input[type="range"] { accent-color: var(--green); }
 .review-by { font-size: 0.85rem; } .review-reply { background: var(--soft); padding: 0.6rem 0.8rem; border-radius: 8px; font-size: 0.92rem; }
 .star-pick { display: flex; gap: 0.2rem; margin-bottom: 0.5rem; } .star-pick button { all: unset; cursor: pointer; font-size: 2rem; line-height: 1; color: #cfd6cc; }
 .review-form { display: grid; gap: 0.75rem; max-width: 520px; } .review-write { margin-top: 1.5rem; }
+
+/* ---------------------------------------------------------------- designer: everything fits on the screen */
+.inspector { display: grid; gap: 0.75rem; }
+.inspector:empty { display: none; }
+.inspector .properties-bar, .inspector .symbol-panel, .inspector .print-ready { margin: 0; padding: 0.85rem; border-radius: 12px; gap: 0.85rem; }
+.inspector .print-ready img { width: 56px; }
+.inspector .empty-hint { margin: 0; font-size: 0.9rem; color: var(--muted); }
+.studio-actions { display: flex; gap: 0.5rem; margin-left: auto; }
+.studio-status { margin: 0.25rem 0; font-size: 0.85rem; }
+
+@media (min-width: 1000px) {
+  .studio { max-width: none; padding: 0.75rem 1.25rem 0; height: calc(100dvh - 68px); display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "title opts" "grid grid"; column-gap: 1.5rem; overflow: hidden; }
+  .studio .workspace-title { grid-area: title; font-size: 1.15rem; margin: 0; align-self: center; }
+  .studio .design-options { grid-area: opts; margin: 0 0 0.6rem; gap: 0.5rem 1.25rem; justify-content: flex-end; }
+  .studio .studio-status { position: fixed; right: 1.25rem; bottom: 0.75rem; z-index: 30; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.7rem; }
+  .studio .workspace-grid { grid-area: grid; grid-template-columns: 76px 340px minmax(0, 1fr); gap: 1rem; min-height: 0; height: 100%; padding-bottom: 0.75rem; }
+  .studio .tool-rail { overflow-y: auto; min-height: 0; max-height: 100%; }
+  .studio .tool-btn { min-width: 0; width: 100%; padding: 0.55rem 0.25rem; }
+  .studio .tool-drawer { max-height: none; height: 100%; min-height: 0; overflow-y: auto; }
+  .studio .workspace-canvas { display: flex; flex-direction: column; min-height: 0; min-width: 0; height: 100%; }
+  .studio .canvas-frame { flex: 1; min-height: 0; display: grid; place-items: center; padding: 0.75rem; }
+  .studio .canvas-inner { width: min(100%, max(260px, calc(100dvh - 68px - 190px))); max-width: none; }
+  .studio .side-switch { margin-bottom: 0.5rem; }
+}
+
+@media (max-width: 999px) {
+  body:has(.studio) .site-footer { display: none; }
+  .studio { max-width: none; padding: 0.5rem 0.75rem 0; height: calc(100dvh - 60px); display: flex; flex-direction: column; overflow: hidden; }
+  .studio .workspace-title { font-size: 1rem; margin: 0 0 0.35rem; }
+  .studio .design-options { flex-wrap: nowrap; overflow-x: auto; gap: 0.5rem 1rem; margin-bottom: 0.4rem; padding-bottom: 0.2rem; scrollbar-width: none; }
+  .studio .design-options > * { flex-shrink: 0; }
+  .studio .design-price { font-size: 0.85rem; }
+  .studio .workspace-grid { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 0.5rem; }
+  .studio .workspace-canvas { order: 1; flex: 0 0 auto; }
+  .studio .canvas-frame { padding: 0.4rem; border-radius: 14px; }
+  .studio .canvas-inner { width: min(100%, calc(100dvh - 60px - 300px), 460px); margin: 0 auto; }
+  .studio .side-switch { margin-bottom: 0.35rem; }
+  .studio .tool-rail { order: 2; flex: 0 0 auto; flex-direction: row !important; overflow-x: auto; gap: 0.4rem; scrollbar-width: none; }
+  .studio .tool-btn { flex-direction: row; min-width: 0; padding: 0.45rem 0.8rem; gap: 0.4rem; font-size: 0.8rem; border-radius: 999px; }
+  .studio .tool-drawer { order: 3; flex: 1; min-height: 0; max-height: none; overflow-y: auto; padding: 0.85rem 0.85rem 5.5rem; border-radius: 16px 16px 0 0; }
+  .studio .studio-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0; padding: 0.6rem 0.75rem calc(0.6rem + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
+  .studio .studio-actions .btn { flex: 1; justify-content: center; padding-block: 0.7rem; }
+  .studio .studio-status { position: fixed; left: 0.75rem; right: 0.75rem; bottom: 4.5rem; z-index: 31; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.7rem; }
+}

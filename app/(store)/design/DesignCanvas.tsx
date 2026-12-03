@@ -928,7 +928,7 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
   };
 
   return (
-    <div className="workspace">
+    <div className={`workspace${isAdminMode ? "" : " studio"}`}>
       <h1 className="workspace-title">{isTemplateMode ? (templateId ? "Edit template" : "New template") : isProductMode ? (productId ? "Edit design product" : `Create ${isCap ? "cap" : "tee"} from a design`) : product.title}</h1>
 
       {isTemplateMode && templateDraft && (
@@ -1018,7 +1018,20 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
             {Object.keys(variants).length + (viewKey && !variants[viewKey] ? 1 : 0) > 0 && <small className="muted"> Colours with their own design: {Object.keys({ ...variants, ...(viewKey ? { [viewKey]: 1 } : {}) }).join(", ")}</small>}
           </label>
         )}
+          <div className="studio-actions">
+            <button className="btn btn-sm btn-ghost" onClick={isTemplateMode ? handleSaveTemplate : isProductMode ? handleSaveProduct : handleSave} disabled={saving}>
+              {saving ? <Loader2 size={16} className="spin" /> : <Check size={16} />}
+              {isTemplateMode ? "Save template" : isProductMode ? "Save product" : "Save"}
+            </button>
+            {!isAdminMode && (
+              <button className="btn btn-sm" onClick={handleAddToCart} disabled={saving || soldOut || (!isTee && elements.length === 0)}>
+                <ShoppingCart size={16} />
+                {added ? "Update cart" : "Add to cart"}
+              </button>
+            )}
+          </div>
       </div>
+      {saveStatus && <p className="save-status studio-status" role="status">{saveStatus}</p>}
 
       <div className="workspace-grid">
         {/* Tool rail */}
@@ -1041,23 +1054,168 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
             </button>
           )}
 
-          <div className="rail-divider" />
-
-          <button className="tool-btn tool-btn-primary" onClick={isTemplateMode ? handleSaveTemplate : isProductMode ? handleSaveProduct : handleSave} disabled={saving}>
-            {saving ? <Loader2 size={18} className="spin" /> : <Check size={18} />}
-            {isTemplateMode ? "Save template" : isProductMode ? "Save product" : "Save"}
-          </button>
-          {!isAdminMode && (
-            <button className="tool-btn tool-btn-primary" onClick={handleAddToCart} disabled={saving || soldOut || (!isTee && elements.length === 0)}>
-              <ShoppingCart size={18} />
-              {added ? "Update cart" : "Add to cart"}
-            </button>
-          )}
-          {saveStatus && <p className="save-status" role="status">{saveStatus}</p>}
         </div>
 
         {/* Tool drawer: what the chosen tool offers */}
         <div className="tool-drawer" ref={drawerRef}>
+          <div className="inspector">
+          {isTee && !isCap && side === "front" && (
+            <div className="symbol-panel" ref={symbolPanelRef}>
+              <div className="symbol-panel-head">
+                <strong>Nova Edge symbol</strong>
+                <span className="muted">{hasSymbol ? "On your chest. Drag it on the shirt, or use these controls." : "Removed. Your tee will be completely plain."}</span>
+              </div>
+              {hasSymbol && symbolEl ? (
+                <div className="symbol-controls">
+                  <label className="field-group grow">
+                    <span className="panel-label">Size</span>
+                    <input type="range" min={SYMBOL_MIN} max={SYMBOL_MAX} step={1} value={Math.round(symbolEl.width)} onChange={(e) => setSymbolWidth(Number(e.target.value))} aria-label="Symbol size" />
+                  </label>
+                  <div className="field-group">
+                    <span className="panel-label">Colour</span>
+                    <div className="option-row" role="group" aria-label="Symbol colour">
+                      {(["auto", "white", "black", "green"] as SymbolTone[]).map((t) => (
+                        <button key={t} type="button" className={`chip${symbolEl.tone === t ? " active" : ""}`} aria-pressed={symbolEl.tone === t} onClick={() => updateElement({ ...symbolEl, tone: t })}>
+                          {t === "auto" ? "Auto" : t[0].toUpperCase() + t.slice(1)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="symbol-actions">
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => updateElement({ ...symbolEl, x: SYMBOL_DEFAULT.x, y: SYMBOL_DEFAULT.y, width: SYMBOL_DEFAULT.width, rotation: 0 })}>
+                      <RotateCcw size={14} /> Reset
+                    </button>
+                    <button type="button" className="btn btn-sm btn-danger" onClick={removeSymbol}>
+                      <Trash2 size={14} /> Remove symbol
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="symbol-actions">
+                  <button type="button" className="btn btn-sm" onClick={addSymbol}>
+                    Add the symbol back
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {selectedEl && (
+            <div className="properties-bar" ref={propertiesBarRef}>
+              {selectedEl.type !== "frame" && (
+                <div className="field-group grow">
+                  <span className="panel-label">Colour</span>
+                  <div className="color-grid" role="group" aria-label="Colour">
+                    {DESIGN_COLORS.map((c) => {
+                      const on = (selectedEl.fill ?? DEFAULT_FILL).toLowerCase() === c.hex.toLowerCase();
+                      return (
+                        <button
+                          key={c.hex}
+                          type="button"
+                          className={`color-dot${on ? " active" : ""}`}
+                          style={{ background: c.hex }}
+                          title={c.name}
+                          aria-label={c.name}
+                          aria-pressed={on}
+                          onClick={() => updateElement({ ...selectedEl, fill: c.hex })}
+                        />
+                      );
+                    })}
+                    <label className="color-more" title="Pick any other colour">
+                      <span>More</span>
+                      <input type="color" value={selectedEl.fill ?? DEFAULT_FILL} onChange={(e) => updateElement({ ...selectedEl, fill: e.target.value })} />
+                    </label>
+                  </div>
+                </div>
+              )}
+              {selectedText && (
+                <>
+                  <div className="field-group grow">
+                    <span className="panel-label">Text</span>
+                    <input
+                      type="text" className="field"
+                      value={selectedText.text ?? ""}
+                      onChange={(e) => updateElement({ ...selectedText, text: e.target.value })}
+                    />
+                  </div>
+                  <div className="field-group">
+                    <span className="panel-label">Size</span>
+                    <input
+                      type="number" className="field" style={{ width: "70px" }}
+                      value={selectedText.fontSize ?? 28}
+                      onChange={(e) => updateElement({ ...selectedText, fontSize: Number(e.target.value) })}
+                    />
+                  </div>
+                  {(fontOf(selectedText.fontFamily)?.bold || !selectedText.fontFamily) && (
+                    <div className="field-group">
+                      <span className="panel-label">Style</span>
+                      <button type="button" className={`chip${selectedText.bold ? " active" : ""}`} aria-pressed={Boolean(selectedText.bold)} onClick={() => { updateElement({ ...selectedText, bold: !selectedText.bold }); loadFonts([{ name: selectedText.fontFamily, bold: !selectedText.bold }]).then(() => setFontTick((t) => t + 1)); }}>
+                        Bold
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+              {selectedFrame && (
+                <>
+                  <div className="field-group">
+                    <span className="panel-label">Photo</span>
+                    <div className="option-row">
+                      <button type="button" className="btn btn-sm" onClick={() => framePhotoRef.current?.click()}>
+                        <ImagePlus size={15} /> {selectedFrame.src ? "Change photo" : "Add photo"}
+                      </button>
+                      {selectedFrame.src && (
+                        <button type="button" className="btn btn-sm btn-ghost" onClick={() => updateElement({ ...selectedFrame, src: null, zoom: 1, offX: 0, offY: 0 })}>Remove photo</button>
+                      )}
+                    </div>
+                    <input ref={framePhotoRef} type="file" accept="image/*" onChange={handleFramePhoto} style={{ display: "none" }} />
+                  </div>
+                  {selectedFrame.src && (
+                    <>
+                      <label className="field-group grow">
+                        <span className="panel-label">Zoom</span>
+                        <input type="range" min={1} max={4} step={0.05} value={selectedFrame.zoom} onChange={(e) => updateElement({ ...selectedFrame, zoom: Number(e.target.value) })} />
+                      </label>
+                      <label className="field-group grow">
+                        <span className="panel-label">Move left / right</span>
+                        <input type="range" min={-1} max={1} step={0.02} value={selectedFrame.offX} onChange={(e) => updateElement({ ...selectedFrame, offX: Number(e.target.value) })} />
+                      </label>
+                      <label className="field-group grow">
+                        <span className="panel-label">Move up / down</span>
+                        <input type="range" min={-1} max={1} step={0.02} value={selectedFrame.offY} onChange={(e) => updateElement({ ...selectedFrame, offY: Number(e.target.value) })} />
+                      </label>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {!selectedEl && !printPreview && !printUrl && (
+            <p className="empty-hint">Select something on the shirt to edit it. Drag the corners to resize.</p>
+          )}
+
+          {!isAdminMode && (printPreview || printUrl) && (
+            <div className="print-ready">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={(printPreview ?? printUrl) as string} alt="Print-ready design" />
+              <div className="print-ready-actions">
+                <span className="panel-label" style={{ marginBottom: "0.1rem" }}>Print-ready file</span>
+                <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+                  <a href={(printPreview ?? printUrl) as string} download={`novaedge-design-${designId ?? "draft"}.png`} className="btn btn-sm btn-ghost">
+                    <Download size={15} /> Download
+                  </a>
+                  {added && (
+                    <Link href="/cart" className="btn btn-sm btn-green">
+                      View cart
+                    </Link>
+                  )}
+                </div>
+                {cartStatus && <p className="cart-status" role="status">{cartStatus}</p>}
+              </div>
+            </div>
+          )}
+          </div>
           {tab === "text" && (
             <>
               <h2 className="drawer-title">Text</h2>
@@ -1278,165 +1436,6 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
             </div>
           </div>
 
-          {isTee && !isCap && side === "front" && (
-            <div className="symbol-panel" ref={symbolPanelRef}>
-              <div className="symbol-panel-head">
-                <strong>Nova Edge symbol</strong>
-                <span className="muted">{hasSymbol ? "On your chest. Drag it on the shirt, or use these controls." : "Removed. Your tee will be completely plain."}</span>
-              </div>
-              {hasSymbol && symbolEl ? (
-                <div className="symbol-controls">
-                  <label className="field-group grow">
-                    <span className="panel-label">Size</span>
-                    <input type="range" min={SYMBOL_MIN} max={SYMBOL_MAX} step={1} value={Math.round(symbolEl.width)} onChange={(e) => setSymbolWidth(Number(e.target.value))} aria-label="Symbol size" />
-                  </label>
-                  <div className="field-group">
-                    <span className="panel-label">Colour</span>
-                    <div className="option-row" role="group" aria-label="Symbol colour">
-                      {(["auto", "white", "black", "green"] as SymbolTone[]).map((t) => (
-                        <button key={t} type="button" className={`chip${symbolEl.tone === t ? " active" : ""}`} aria-pressed={symbolEl.tone === t} onClick={() => updateElement({ ...symbolEl, tone: t })}>
-                          {t === "auto" ? "Auto" : t[0].toUpperCase() + t.slice(1)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="symbol-actions">
-                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => updateElement({ ...symbolEl, x: SYMBOL_DEFAULT.x, y: SYMBOL_DEFAULT.y, width: SYMBOL_DEFAULT.width, rotation: 0 })}>
-                      <RotateCcw size={14} /> Reset
-                    </button>
-                    <button type="button" className="btn btn-sm btn-danger" onClick={removeSymbol}>
-                      <Trash2 size={14} /> Remove symbol
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="symbol-actions">
-                  <button type="button" className="btn btn-sm" onClick={addSymbol}>
-                    Add the symbol back
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {selectedEl && (
-            <div className="properties-bar" ref={propertiesBarRef}>
-              {selectedEl.type !== "frame" && (
-                <div className="field-group grow">
-                  <span className="panel-label">Colour</span>
-                  <div className="color-grid" role="group" aria-label="Colour">
-                    {DESIGN_COLORS.map((c) => {
-                      const on = (selectedEl.fill ?? DEFAULT_FILL).toLowerCase() === c.hex.toLowerCase();
-                      return (
-                        <button
-                          key={c.hex}
-                          type="button"
-                          className={`color-dot${on ? " active" : ""}`}
-                          style={{ background: c.hex }}
-                          title={c.name}
-                          aria-label={c.name}
-                          aria-pressed={on}
-                          onClick={() => updateElement({ ...selectedEl, fill: c.hex })}
-                        />
-                      );
-                    })}
-                    <label className="color-more" title="Pick any other colour">
-                      <span>More</span>
-                      <input type="color" value={selectedEl.fill ?? DEFAULT_FILL} onChange={(e) => updateElement({ ...selectedEl, fill: e.target.value })} />
-                    </label>
-                  </div>
-                </div>
-              )}
-              {selectedText && (
-                <>
-                  <div className="field-group grow">
-                    <span className="panel-label">Text</span>
-                    <input
-                      type="text" className="field"
-                      value={selectedText.text ?? ""}
-                      onChange={(e) => updateElement({ ...selectedText, text: e.target.value })}
-                    />
-                  </div>
-                  <div className="field-group">
-                    <span className="panel-label">Size</span>
-                    <input
-                      type="number" className="field" style={{ width: "70px" }}
-                      value={selectedText.fontSize ?? 28}
-                      onChange={(e) => updateElement({ ...selectedText, fontSize: Number(e.target.value) })}
-                    />
-                  </div>
-                  {(fontOf(selectedText.fontFamily)?.bold || !selectedText.fontFamily) && (
-                    <div className="field-group">
-                      <span className="panel-label">Style</span>
-                      <button type="button" className={`chip${selectedText.bold ? " active" : ""}`} aria-pressed={Boolean(selectedText.bold)} onClick={() => { updateElement({ ...selectedText, bold: !selectedText.bold }); loadFonts([{ name: selectedText.fontFamily, bold: !selectedText.bold }]).then(() => setFontTick((t) => t + 1)); }}>
-                        Bold
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-              {selectedFrame && (
-                <>
-                  <div className="field-group">
-                    <span className="panel-label">Photo</span>
-                    <div className="option-row">
-                      <button type="button" className="btn btn-sm" onClick={() => framePhotoRef.current?.click()}>
-                        <ImagePlus size={15} /> {selectedFrame.src ? "Change photo" : "Add photo"}
-                      </button>
-                      {selectedFrame.src && (
-                        <button type="button" className="btn btn-sm btn-ghost" onClick={() => updateElement({ ...selectedFrame, src: null, zoom: 1, offX: 0, offY: 0 })}>Remove photo</button>
-                      )}
-                    </div>
-                    <input ref={framePhotoRef} type="file" accept="image/*" onChange={handleFramePhoto} style={{ display: "none" }} />
-                  </div>
-                  {selectedFrame.src && (
-                    <>
-                      <label className="field-group grow">
-                        <span className="panel-label">Zoom</span>
-                        <input type="range" min={1} max={4} step={0.05} value={selectedFrame.zoom} onChange={(e) => updateElement({ ...selectedFrame, zoom: Number(e.target.value) })} />
-                      </label>
-                      <label className="field-group grow">
-                        <span className="panel-label">Move left / right</span>
-                        <input type="range" min={-1} max={1} step={0.02} value={selectedFrame.offX} onChange={(e) => updateElement({ ...selectedFrame, offX: Number(e.target.value) })} />
-                      </label>
-                      <label className="field-group grow">
-                        <span className="panel-label">Move up / down</span>
-                        <input type="range" min={-1} max={1} step={0.02} value={selectedFrame.offY} onChange={(e) => updateElement({ ...selectedFrame, offY: Number(e.target.value) })} />
-                      </label>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-
-          {!selectedEl && !printPreview && !printUrl && (
-            <p className="empty-hint">Select something on the shirt to edit it. Drag the corners to resize.</p>
-          )}
-
-          {!isAdminMode && (printPreview || printUrl) && (
-            <div className="print-ready">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={(printPreview ?? printUrl) as string} alt="Print-ready design" />
-              <div className="print-ready-actions">
-                <span className="panel-label" style={{ marginBottom: "0.1rem" }}>Print-ready file</span>
-                <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-                  <a href={(printPreview ?? printUrl) as string} download={`novaedge-design-${designId ?? "draft"}.png`} className="btn btn-sm btn-ghost">
-                    <Download size={15} /> Download
-                  </a>
-                  <button className="btn btn-sm" onClick={handleAddToCart} disabled={saving || soldOut || (!isTee && elements.length === 0)}>
-                    <ShoppingCart size={15} /> {added ? "Update cart" : "Add to cart"}
-                  </button>
-                  {added && (
-                    <Link href="/cart" className="btn btn-sm btn-green">
-                      View cart
-                    </Link>
-                  )}
-                </div>
-                {cartStatus && <p className="cart-status" role="status">{cartStatus}</p>}
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>
