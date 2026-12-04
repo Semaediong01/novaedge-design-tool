@@ -131,6 +131,24 @@ function makeClamp(area: Area) {
   };
 }
 
+/** Keeps a line of text inside the print area: shrinks the size if it is too wide and nudges it back in. */
+function fitText<T extends { text?: string; fontSize?: number; fontFamily?: string; bold?: boolean; x: number; rotation: number }>(el: T, area: Area, center = false): T {
+  if (typeof document === "undefined") return el;
+  const c = document.createElement("canvas").getContext("2d");
+  if (!c) return el;
+  const lines = String(el.text ?? "").split("\n");
+  const measure = (size: number) => {
+    c.font = `${el.bold ? "bold " : ""}${size}px ${cssFamily(el.fontFamily ?? DEFAULT_FONT)}`;
+    return Math.max(1, ...lines.map((l) => c.measureText(l).width));
+  };
+  let size = el.fontSize ?? 28;
+  let w = measure(size);
+  const room = area.width - 6;
+  if (w > room) { size = Math.max(8, Math.floor((size * room) / w)); w = measure(size); }
+  const x = center ? area.x + (area.width - w) / 2 : el.rotation === 0 ? Math.min(Math.max(el.x, area.x), Math.max(area.x, area.x + area.width - w)) : el.x;
+  return { ...el, fontSize: size, x };
+}
+
 function GarmentBackground({ url, opacity = 1 }: { url: string; opacity?: number }) {
   const [image] = useImage(url, "anonymous");
   return <KonvaImage image={image} name="garment" width={LOGICAL_SIZE} height={LOGICAL_SIZE} opacity={opacity} listening={false} />;
@@ -426,7 +444,7 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
   };
 
   const addText = (preset: { text: string; fontSize: number; fontFamily: string; bold?: boolean } = { text: "New Text", fontSize: 28, fontFamily: DEFAULT_FONT, bold: true }) =>
-    addAndSelect({ id: newElementId(), type: "text", text: preset.text, x: CENTER.x - 70, y: CENTER.y - 20, rotation: 0, fontSize: preset.fontSize, fill: newFill, fontFamily: preset.fontFamily, bold: preset.bold });
+    addAndSelect(fitText({ id: newElementId(), type: "text", text: preset.text, x: CENTER.x - 70, y: CENTER.y - 20, rotation: 0, fontSize: preset.fontSize, fill: newFill, fontFamily: preset.fontFamily, bold: preset.bold }, area, true));
 
   const addShape = (type: "rect" | "circle") =>
     addAndSelect({ id: newElementId(), type, x: CENTER.x - 50, y: CENTER.y - 50, rotation: 0, width: 100, height: 100, fill: newFill });
@@ -1103,7 +1121,7 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
                     <input
                       type="text" className="field"
                       value={selectedText.text ?? ""}
-                      onChange={(e) => updateElement({ ...selectedText, text: e.target.value })}
+                      onChange={(e) => updateElement(fitText({ ...selectedText, text: e.target.value }, area))}
                     />
                   </div>
                   <div className="field-group">
@@ -1111,7 +1129,7 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
                     <input
                       type="number" className="field" style={{ width: "70px" }}
                       value={selectedText.fontSize ?? 28}
-                      onChange={(e) => updateElement({ ...selectedText, fontSize: Number(e.target.value) })}
+                      onChange={(e) => updateElement(fitText({ ...selectedText, fontSize: Math.max(6, Number(e.target.value) || 6) }, area))}
                     />
                   </div>
                   {(fontOf(selectedText.fontFamily)?.bold || !selectedText.fontFamily) && (
@@ -1415,7 +1433,10 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
                     return (
                       <Group key={sd} name={`side-${sd}`} visible={side === sd}>
                         {isTee ? <GarmentBackground url={layers.bare} /> : product.image ? <GarmentBackground url={product.image} /> : null}
-                        {elements.filter((el) => sideOf(el) === sd).map(renderEl)}
+                        {/* Artwork only shows inside the print area, exactly as it will print. */}
+                        <Group clipX={area.x} clipY={area.y} clipWidth={area.width} clipHeight={area.height}>
+                          {elements.filter((el) => sideOf(el) === sd).map(renderEl)}
+                        </Group>
                         {/* Folds and highlights sit above the artwork so the print follows the cloth. */}
                         {isTee && <GarmentBackground url={layers.shade} />}
                         {isTee && layers.lightOpacity > 0 && <GarmentBackground url={layers.light} opacity={layers.lightOpacity} />}
@@ -1440,7 +1461,16 @@ export default function DesignCanvas({ userId, product, initialDesign, initialSi
                     borderDash={[5, 4]}
                     borderStrokeWidth={1.5}
                     rotateAnchorOffset={24}
-                    boundBoxFunc={(oldBox, newBox) => (newBox.width < 10 || newBox.height < 10 ? oldBox : newBox)}
+                    boundBoxFunc={(oldBox, newBox) => {
+                      if (newBox.width < 10 || newBox.height < 10) return oldBox;
+                      // Resizing and turning can't take the design outside the print area (the corners of the rotated box must stay inside it).
+                      const cos = Math.cos(newBox.rotation), sin = Math.sin(newBox.rotation);
+                      const xs = [0, newBox.width].flatMap((dx) => [0, newBox.height].map((dy) => newBox.x + dx * cos - dy * sin));
+                      const ys = [0, newBox.width].flatMap((dx) => [0, newBox.height].map((dy) => newBox.y + dx * sin + dy * cos));
+                      const tol = 1.5;
+                      const inside = Math.min(...xs) >= area.x * scale - tol && Math.max(...xs) <= (area.x + area.width) * scale + tol && Math.min(...ys) >= area.y * scale - tol && Math.max(...ys) <= (area.y + area.height) * scale + tol;
+                      return inside ? newBox : oldBox;
+                    }}
                   />
                 </Layer>
               </Stage>
